@@ -1,8 +1,10 @@
 name: physisvm-ple
-version: 1.0.0
-license: Apache-2.0
-entrypoint: serve.py
 model_api: google-cloud/gemini-4-argon
-max_repair_iterations: 3
-max_tokens_per_task: 180000
-enable_early_stop: true
+install: >-
+  uv venv --python 3.12 /opt/harness/venv
+  && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
+serve: /opt/harness/venv/bin/python {src}/serve.py
+env:
+  PHYSISVM_MAX_REPAIRS: "3"
+  PHYSISVM_MAX_TOKENS: "180000"
+  PHYSISVM_EARLY_STOP: "true"
