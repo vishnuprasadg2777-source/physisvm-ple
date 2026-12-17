@@ -34,6 +34,9 @@ import re
 
 import openai
 import taskbridge
+from physisvm.pareto_controller import ParetoBudgetController
+from physisvm.counterexample import build_counterexample_prompt
+from physisvm.pcec import write_execution_certificate
 
 MODEL = os.environ["MODEL_NAME"]
 # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
@@ -471,6 +474,13 @@ async def solve(session):
     return left is None or left - wrap_up >= MIN_STEP_SEC
 
   task = session.instruction
+  budget = ParetoBudgetController(
+      max_tokens=int(os.environ.get('PHYSISVM_MAX_TOKENS', '180000')),
+      max_repairs=int(os.environ.get('PHYSISVM_MAX_REPAIRS', '3')),
+  )
+  trace = []
+  all_passed = False
+  hard_failures = []
   plan = await agent(
       session,
       conversation(PLANNER, session, task),
@@ -496,21 +506,28 @@ async def solve(session):
     await session.log(f"verifier: {verdict[:1000]}")
     # PASS alone in any letter case (Markdown emphasis and a full stop aside),
     # or an empty reply, names no gaps
-    if verdict.strip("*_. \r\n\t").upper() in ("", "PASS") or not time_for(
-        WRAP_UP_SEC
-    ):
+    if verdict.strip("*_. \r\n\t").upper() in ("", "PASS"):
+      all_passed = True
+      trace.append({"stage": "verify", "passed": True})
       break
-    work.append({
-        "role": "user",
-        "content": (
-            "A reviewer checked your files and found these"
-            f" gaps:\n{verdict}\n\nFix them, then reply with your updated"
-            " summary."
-        ),
-    })
+    hard_failures = [{"target": "verifier", "detail": verdict[:500]}]
+    trace.append({"stage": "verify", "passed": False})
+    if not time_for(WRAP_UP_SEC):
+      break
+    cx_prompt = build_counterexample_prompt("VERIFIER_GAP", hard_failures)
+    budget.record(0, is_repair=True)
+    work.append({"role": "user", "content": cx_prompt})
     summary = (
         await agent(session, work, TOOLS, WRAP_UP_SEC, final=True) or summary
     )
+  pcec_path = write_execution_certificate(
+      os.environ.get('TMPDIR', '/tmp'),
+      None,
+      {'all_passed': all_passed, 'hard_failures': hard_failures, 'deliverables_found': []},
+      trace,
+      budget.summary(),
+  )
+  await session.log(f'pcec: {pcec_path}')
   return summary or session.final_message
 
 
