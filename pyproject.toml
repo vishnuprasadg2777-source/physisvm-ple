@@ -1,0 +1,24 @@
+[project]
+name = "physisvm-ple"
+version = "1.0.0"
+description = "Certified Physical-Semantic Compilation harness for Physical-Engineering's Last Exam"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+    "pint>=0.24",
+    "sympy>=1.13",
+    "scipy>=1.13",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "openpyxl>=3.1",
+    "pypdf>=4.2",
+    "ezdxf>=1.3",
+    "shapely>=2.0",
+    "ifcopenshell>=0.8",
+    "websockets>=12.0",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
